@@ -3,8 +3,8 @@ using UnityEngine;
 using UnityEngine.Events;
 
 /// <summary>
-/// สมองกลาง: จัดลำดับกลุ่ม + จ่าย "ช่องว่าง (target)" ให้ชิ้นที่มาเสียบ
-/// เสียบจุดไหนก็ได้ในกลุ่ม -> ชิ้นไปเติม target ที่ยังว่างตัวถัดไป
+/// สมองกลาง: จัดลำดับกลุ่ม (Stand -> Gimbal -> Camera -> Fan)
+/// เช็ค: ชิ้นตรงกับจุดที่วางไหม (accepts) + ถูกคิวกลุ่มไหม + ไม่เสียบซ้ำ
 /// </summary>
 public class AssemblyManager : MonoBehaviour
 {
@@ -13,16 +13,22 @@ public class AssemblyManager : MonoBehaviour
     [System.Serializable]
     public class AssemblyStep
     {
-        public string groupId;              // ชื่อกลุ่ม (Stand, Fan, Camera)
-        public List<Transform> targets = new List<Transform>();  // ตำแหน่งปลายทางทั้งหมดในกลุ่ม
+        public string groupId;
+        public int requiredCount = 1;
     }
 
-    [Header("ลำดับการประกอบ (แต่ละกลุ่มมี target list)")]
-    public List<AssemblyStep> assemblySteps = new List<AssemblyStep>();
+    [Header("ลำดับการประกอบตามกลุ่ม")]
+    public List<AssemblyStep> assemblySteps = new List<AssemblyStep>
+    {
+        new AssemblyStep { groupId = "Stand",  requiredCount = 2 },
+        new AssemblyStep { groupId = "Gimbal", requiredCount = 1 },
+        new AssemblyStep { groupId = "Camera", requiredCount = 1 },
+        new AssemblyStep { groupId = "Fan",    requiredCount = 4 },
+    };
 
     [Header("สถานะ (ดูเฉยๆ)")]
     [SerializeField] private int currentStep = 0;
-    [SerializeField] private int filledInStep = 0;
+    [SerializeField] private int placedInStep = 0;
 
     private HashSet<string> placedPieceIds = new HashSet<string>();
 
@@ -47,39 +53,30 @@ public class AssemblyManager : MonoBehaviour
         => currentStep < assemblySteps.Count ? assemblySteps[currentStep] : null;
 
     /// <summary>
-    /// กลุ่มนี้ยังเปิดรับอยู่ไหม (เป็นกลุ่มปัจจุบัน)
+    /// เช็คว่าชิ้นนี้เสียบถูกไหม
+    /// accepts = จุดที่วางรับชิ้นนี้ไหม (SnapPoint เช็คมาแล้ว)
+    /// ถูก = จุดรับชิ้นนี้ + ถูกคิวกลุ่ม + ไม่ซ้ำ
     /// </summary>
-    public bool IsGroupAcceptingPieces(string groupId)
+    public bool ValidatePlacement(string groupId, string pieceId, string acceptId, bool accepts)
     {
-        var step = CurrentStep;
-        return step != null && groupId == step.groupId;
-    }
-
-    /// <summary>
-    /// เช็ค + จ่ายช่องว่าง (target) ให้ชิ้นที่เสียบถูกกลุ่ม
-    /// คืน target ที่ได้ผ่าน out; ถ้าผิดกลุ่ม/เสียบซ้ำ คืน false + target=null
-    /// </summary>
-    public bool ValidatePlacement(string groupId, string pieceId, out Transform target)
-    {
-        target = null;
         var step = CurrentStep;
         if (step == null) return false;
 
-        if (groupId == step.groupId && !placedPieceIds.Contains(pieceId))
+        bool rightQueue = (groupId == step.groupId);
+        bool notDuplicate = !placedPieceIds.Contains(pieceId);
+
+        if (accepts && rightQueue && notDuplicate)
         {
-            // จ่ายช่องว่างถัดไปในกลุ่ม
-            target = step.targets[filledInStep];
-
             placedPieceIds.Add(pieceId);
-            filledInStep++;
+            placedInStep++;
             onCorrectPlacement?.Invoke(pieceId);
-            Debug.Log($"✅ {pieceId} เข้าช่องที่ {filledInStep} (กลุ่ม {step.groupId}: {filledInStep}/{step.targets.Count})");
+            Debug.Log($"✅ {pieceId} ถูกต้อง (กลุ่ม {step.groupId}: {placedInStep}/{step.requiredCount})");
 
-            if (filledInStep >= step.targets.Count)
+            if (placedInStep >= step.requiredCount)
             {
                 Debug.Log($"➡️ กลุ่ม {step.groupId} เสร็จ! ไปกลุ่มถัดไป");
                 currentStep++;
-                filledInStep = 0;
+                placedInStep = 0;
                 onStepComplete?.Invoke();
 
                 if (currentStep >= assemblySteps.Count)
@@ -94,7 +91,13 @@ public class AssemblyManager : MonoBehaviour
         {
             mistakeCount++;
             onWrongPlacement?.Invoke(pieceId);
-            Debug.Log($"❌ ผิด! วาง {pieceId} (กลุ่ม {groupId}) แต่ตอนนี้ต้องกลุ่ม {step.groupId} (ผิดครั้งที่ {mistakeCount})");
+
+            string reason;
+            if (!notDuplicate)    reason = "เสียบซ้ำ";
+            else if (!accepts)    reason = $"วางผิดจุด (จุดนี้รับ {acceptId})";
+            else                  reason = $"ผิดคิว (ตอนนี้ต้องกลุ่ม {step.groupId})";
+
+            Debug.Log($"❌ ผิด! {pieceId} - {reason} (ผิดครั้งที่ {mistakeCount})");
             return false;
         }
     }
@@ -103,4 +106,6 @@ public class AssemblyManager : MonoBehaviour
     public float ElapsedTime => Time.time - startTime;
     public bool IsComplete => currentStep >= assemblySteps.Count;
     public string CurrentGroupId => CurrentStep != null ? CurrentStep.groupId : null;
+    public int PlacedInCurrentStep => placedInStep;
+    public int RequiredInCurrentStep => CurrentStep != null ? CurrentStep.requiredCount : 0;
 }
