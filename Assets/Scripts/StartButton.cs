@@ -1,15 +1,19 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class StartButton : MonoBehaviour
 {
-
     [SerializeField] private GameObject startPanel;
-    [SerializeField] private GameObject DronePanel;
+    [SerializeField] private GameObject dronePanel;
+    [SerializeField] private GameObject gameplayPanel;
+
     public void StartApp()
     {
-        DronePanel.SetActive(true);
+        dronePanel.SetActive(true);
+        gameplayPanel.SetActive(true);
         startPanel.SetActive(false);
+
+        // เริ่มจับเวลา + reset สถานะ ตอนกด Start จริงๆ
+        if (AssemblyManager.Instance != null)
+            AssemblyManager.Instance.StartAssembly();
     }
 }

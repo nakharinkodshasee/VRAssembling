@@ -47,7 +47,29 @@ public class AssemblyManager : MonoBehaviour
         Instance = this;
     }
 
-    void Start() { startTime = Time.time; }
+    private bool started = false;
+    private bool finished = false;
+    private float finishedTime = 0f;
+
+    void Start()
+    {
+        // ยังไม่เริ่มจับเวลา รอกดปุ่ม Start ก่อน
+        startTime = Time.time;
+    }
+
+    /// <summary>
+    /// เรียกจากปุ่ม Start เพื่อเริ่มจับเวลา + reset สถานะ
+    /// </summary>
+    public void StartAssembly()
+    {
+        started = true;
+        finished = false;
+        startTime = Time.time;
+        currentStep = 0;
+        placedInStep = 0;
+        mistakeCount = 0;
+        placedPieceIds.Clear();
+    }
 
     public AssemblyStep CurrentStep
         => currentStep < assemblySteps.Count ? assemblySteps[currentStep] : null;
@@ -81,7 +103,9 @@ public class AssemblyManager : MonoBehaviour
 
                 if (currentStep >= assemblySteps.Count)
                 {
-                    Debug.Log($"🎉 ประกอบครบ! เวลา {Time.time - startTime:F1}s ผิด {mistakeCount} ครั้ง");
+                    finished = true;
+                    finishedTime = Time.time - startTime;   // freeze เวลาไว้
+                    Debug.Log($"🎉 ประกอบครบ! เวลา {finishedTime:F1}s ผิด {mistakeCount} ครั้ง");
                     onAssemblyComplete?.Invoke();
                 }
             }
@@ -103,7 +127,15 @@ public class AssemblyManager : MonoBehaviour
     }
 
     public int MistakeCount => mistakeCount;
-    public float ElapsedTime => Time.time - startTime;
+    public float ElapsedTime
+    {
+        get
+        {
+            if (!started) return 0f;
+            if (finished) return finishedTime;   // หยุดเดินตอนประกอบครบ
+            return Time.time - startTime;
+        }
+    }
     public bool IsComplete => currentStep >= assemblySteps.Count;
     public string CurrentGroupId => CurrentStep != null ? CurrentStep.groupId : null;
     public int PlacedInCurrentStep => placedInStep;
