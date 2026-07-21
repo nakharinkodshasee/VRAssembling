@@ -1,0 +1,39 @@
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class StartGameButton : MonoBehaviour
+{
+    [SerializeField] private GameObject dronePanel;
+    [SerializeField] private GameObject gameplayPanel;
+    [SerializeField] private GameObject loginPanel;
+    [SerializeField] private TMP_InputField inputField;
+    void Start()
+    {
+        
+    }
+
+    void Update()
+    {
+        
+    }
+
+    public void StartGame()
+    {
+        string playerName = inputField.text;
+        Debug.Log(playerName);
+        if (!string.IsNullOrWhiteSpace(playerName))
+        {
+            dronePanel.SetActive(true);
+        gameplayPanel.SetActive(true);
+        loginPanel.SetActive(false);
+
+        // เริ่มจับเวลา + reset สถานะ ตอนกด Start จริงๆ
+        if (AssemblyManager.Instance != null)
+            AssemblyManager.Instance.StartAssembly();
+        }
+        
+    }
+}
