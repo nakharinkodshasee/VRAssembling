@@ -60,8 +60,9 @@ public class AssemblyManager : MonoBehaviour
     /// <summary>
     /// เรียกจากปุ่ม Start เพื่อเริ่มจับเวลา + reset สถานะ
     /// </summary>
-    public void StartAssembly()
+    public void StartAssembly(string playerName)
     {
+        PlayerName = playerName;
         started = true;
         finished = false;
         startTime = Time.time;
@@ -107,6 +108,10 @@ public class AssemblyManager : MonoBehaviour
                     finishedTime = Time.time - startTime;   // freeze เวลาไว้
                     Debug.Log($"🎉 ประกอบครบ! เวลา {finishedTime:F1}s ผิด {mistakeCount} ครั้ง");
                     onAssemblyComplete?.Invoke();
+                    if (APIClient.Instance != null)
+                        APIClient.Instance.CompleteSession(
+                        finishedTime, mistakeCount,
+                        (score, feedback) => Debug.Log($"[AI] คะแนน {score}: {feedback}"));
                 }
             }
             return true;
@@ -122,11 +127,18 @@ public class AssemblyManager : MonoBehaviour
             else                  reason = $"ผิดคิว (ตอนนี้ต้องกลุ่ม {step.groupId})";
 
             Debug.Log($"❌ ผิด! {pieceId} - {reason} (ผิดครั้งที่ {mistakeCount})");
+             if (APIClient.Instance != null)
+                APIClient.Instance.ReportMistake(
+                    pieceId, groupId, step.groupId, reason,
+                    mistakeCount, ElapsedTime,
+                    (hint) => Debug.Log($"[AI Hint] {hint}")
+                );
             return false;
         }
     }
 
     public int MistakeCount => mistakeCount;
+    public string PlayerName { get; private set; }
     public float ElapsedTime
     {
         get

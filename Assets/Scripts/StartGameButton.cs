@@ -32,7 +32,8 @@ public class StartGameButton : MonoBehaviour
 
         // เริ่มจับเวลา + reset สถานะ ตอนกด Start จริงๆ
         if (AssemblyManager.Instance != null)
-            AssemblyManager.Instance.StartAssembly();
+            AssemblyManager.Instance.StartAssembly(playerName);
+            APIClient.Instance.StartSession(playerName);
         }
         
     }
