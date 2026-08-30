@@ -41,6 +41,8 @@ public class AssemblyManager : MonoBehaviour
     private int mistakeCount = 0;
     private float startTime;
 
+    [SerializeField] GameObject resultPanel;
+
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -50,6 +52,12 @@ public class AssemblyManager : MonoBehaviour
     private bool started = false;
     private bool finished = false;
     private float finishedTime = 0f;
+
+    [Header("Stuck detection")]
+    public float stuckThreshold = 20f;   // นิ่งกี่วินาทีถึงเตือน
+
+    private float idleTimer = 0f;
+    private bool stuckFired = false;      // กันยิงซ้ำ
 
     void Start()
     {
@@ -72,6 +80,33 @@ public class AssemblyManager : MonoBehaviour
         placedPieceIds.Clear();
     }
 
+    void Update()
+{
+    if (!started || finished) return;   // เกมยังไม่เริ่ม/จบแล้ว = ไม่ต้องนับ
+
+    idleTimer += Time.deltaTime;
+
+    if (idleTimer >= stuckThreshold && !stuckFired)
+    {
+        stuckFired = true;   // ล็อก ยิงครั้งเดียว
+        if (APIClient.Instance != null)
+            APIClient.Instance.ReportStuck(
+                CurrentGroupId,
+                PlacedInCurrentStep,
+                RequiredInCurrentStep,
+                (int)idleTimer,
+                ElapsedTime,
+                (hint) => Debug.Log($"[AI Stuck] {hint}")
+            );
+    }
+}
+
+private void ResetIdle()
+{
+    idleTimer = 0f;
+    stuckFired = false;
+}
+
     public AssemblyStep CurrentStep
         => currentStep < assemblySteps.Count ? assemblySteps[currentStep] : null;
 
@@ -82,6 +117,8 @@ public class AssemblyManager : MonoBehaviour
     /// </summary>
     public bool ValidatePlacement(string groupId, string pieceId, string acceptId, bool accepts)
     {
+        ResetIdle();   // ← ผู้เรียนพยายามวางชิ้น = ยังขยับอยู่ ไม่ได้ติด
+        
         var step = CurrentStep;
         if (step == null) return false;
 
@@ -104,6 +141,7 @@ public class AssemblyManager : MonoBehaviour
 
                 if (currentStep >= assemblySteps.Count)
                 {
+                    resultPanel.SetActive(true);
                     finished = true;
                     finishedTime = Time.time - startTime;   // freeze เวลาไว้
                     Debug.Log($"🎉 ประกอบครบ! เวลา {finishedTime:F1}s ผิด {mistakeCount} ครั้ง");

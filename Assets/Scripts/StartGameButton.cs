@@ -22,6 +22,7 @@ public class StartGameButton : MonoBehaviour
 
     public void StartGame()
     {
+        var c = APIClient.Instance;
         string playerName = inputField.text;
         Debug.Log(playerName);
         if (!string.IsNullOrWhiteSpace(playerName))
@@ -33,7 +34,12 @@ public class StartGameButton : MonoBehaviour
         // เริ่มจับเวลา + reset สถานะ ตอนกด Start จริงๆ
         if (AssemblyManager.Instance != null)
             AssemblyManager.Instance.StartAssembly(playerName);
-            APIClient.Instance.StartSession(playerName);
+
+            APIClient.Instance.StartSession(playerName, (message) =>
+            {
+            Debug.Log($"[Welcome] {message}");
+            c.AIText.text = $"[Welcome] {message}";
+            });
         }
         
     }

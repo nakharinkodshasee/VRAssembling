@@ -3,7 +3,37 @@ guid: 5e8085a4605c9a2409d4e0c91b18653e
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGAXR_MC_Aluminium
+    second: {fileID: 2100000, guid: f0cdd6cab199353419d2285ea0cbcba5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGAXR_MC_Frosted_Glass
+    second: {fileID: 2100000, guid: ee7f1a775600cc14780bc290b11dfa8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGAXR_MC_Glass_ref
+    second: {fileID: 2100000, guid: 662d968cbe1799041b8cd72cbf99a004, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGAXR_MC_Plastic
+    second: {fileID: 2100000, guid: de85fee82ec59e44b8d34af5e1003e6b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGAXR_MC_Rim
+    second: {fileID: 2100000, guid: 5c9e9bf94ef2cfb4687bdad79da05216, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGAXR_MC_color_shadder
+    second: {fileID: 2100000, guid: 7f551ed64d4687f4c98d6669312d5dbf, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

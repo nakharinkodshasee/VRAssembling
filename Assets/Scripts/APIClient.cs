@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -13,6 +14,8 @@ using UnityEngine.Networking;
 /// </summary>
 public class APIClient : MonoBehaviour
 {
+    public TMP_Text AIText;
+
     public static APIClient Instance { get; private set; }
 
     [Header("Backend URL")]
@@ -80,6 +83,7 @@ public class APIClient : MonoBehaviour
         {
             var resp = JsonUtility.FromJson<HintResp>(json);
             onHint?.Invoke(resp.hint);
+            AIText.text = resp.hint;
         }));
     }
 
@@ -97,6 +101,7 @@ public class APIClient : MonoBehaviour
         {
             var resp = JsonUtility.FromJson<HintResp>(json);
             onHint?.Invoke(resp.hint);
+            AIText.text = resp.hint;
         }));
     }
 
@@ -112,6 +117,7 @@ public class APIClient : MonoBehaviour
             var resp = JsonUtility.FromJson<CompleteResp>(json);
             Debug.Log($"[API] จบ - คะแนน {resp.score}");
             onResult?.Invoke(resp.score, resp.feedback);
+            AIText.text = resp.feedback;
         }));
     }
 
