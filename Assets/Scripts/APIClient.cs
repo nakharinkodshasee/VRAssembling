@@ -141,7 +141,11 @@ public class APIClient : MonoBehaviour
             else
             {
                 // ไม่ให้เกมพัง แค่ log — เกมยังเล่นต่อได้แม้ server ล่ม
-                Debug.LogWarning($"[API] {path} ล้มเหลว: {req.error}");
+                string errMsg = $"[API] {path} ล้มเหลว ({req.result}): {req.error} | code={req.responseCode} | url={req.url}";
+                Debug.LogWarning(errMsg);
+                // DEBUG ชั่วคราว: โชว์ error บนจอในแว่นเลย เพื่อ debug โดยไม่ต้องใช้ adb
+                // ลบทิ้งได้เมื่อแก้ปัญหาเสร็จแล้ว
+                if (AIText != null) AIText.text = errMsg;
             }
         }
     }
