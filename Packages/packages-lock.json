@@ -208,7 +208,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.xr.picoxr": {
-      "version": "file:C:/Users/JXK-V14/Downloads/PICO Unity Integration SDK-3.4.0-20260226",
+      "version": "file:D:/Download/PICO Unity Integration SDK-3.4.0-20260226",
       "depth": 0,
       "source": "local",
       "dependencies": {
