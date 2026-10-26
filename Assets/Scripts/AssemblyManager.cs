@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.XR.Interaction.Toolkit;
 
 /// <summary>
 /// สมองกลาง: จัดลำดับกลุ่ม (Stand -> Gimbal -> Camera -> Fan)
@@ -42,6 +43,8 @@ public class AssemblyManager : MonoBehaviour
     private float startTime;
 
     [SerializeField] GameObject resultPanel;
+    [SerializeField] private XRRayInteractor leftXRRayInteractor;
+    [SerializeField] private XRRayInteractor rightXRRayInteractor;
 
     void Awake()
     {
@@ -142,6 +145,8 @@ private void ResetIdle()
                 if (currentStep >= assemblySteps.Count)
                 {
                     resultPanel.SetActive(true);
+                    leftXRRayInteractor.enabled = true;
+                    rightXRRayInteractor.enabled = true;
                     finished = true;
                     finishedTime = Time.time - startTime;   // freeze เวลาไว้
                     Debug.Log($"🎉 ประกอบครบ! เวลา {finishedTime:F1}s ผิด {mistakeCount} ครั้ง");

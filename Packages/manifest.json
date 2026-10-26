@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.phengine.thaitextcare": "https://github.com/phanphantz/ThaiTextCare-for-Unity.git",
     "com.unity.collab-proxy": "2.12.4",
     "com.unity.feature.development": "1.0.1",
     "com.unity.recorder": "4.0.3",
@@ -7,6 +8,7 @@
     "com.unity.timeline": "1.7.7",
     "com.unity.ugui": "1.0.0",
     "com.unity.visualscripting": "1.9.4",
+    "com.unity.xr.hands": "1.8.1",
     "com.unity.xr.management": "4.6.0",
     "com.unity.xr.picoxr": "file:D:/Download/PICO Unity Integration SDK-3.4.0-20260226",
     "com.unity.modules.ai": "1.0.0",
