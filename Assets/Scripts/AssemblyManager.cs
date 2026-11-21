@@ -46,6 +46,10 @@ public class AssemblyManager : MonoBehaviour
     [SerializeField] private XRRayInteractor leftXRRayInteractor;
     [SerializeField] private XRRayInteractor rightXRRayInteractor;
 
+    [Header("Sound")]
+    [SerializeField] AudioSource sfxSource;
+    [SerializeField] AudioClip wrongClip;
+    [SerializeField] AudioClip correctClip;
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -135,6 +139,9 @@ private void ResetIdle()
             onCorrectPlacement?.Invoke(pieceId);
             Debug.Log($"✅ {pieceId} ถูกต้อง (กลุ่ม {step.groupId}: {placedInStep}/{step.requiredCount})");
 
+            if (sfxSource != null && correctClip != null)
+            sfxSource.PlayOneShot(correctClip);
+
             if (placedInStep >= step.requiredCount)
             {
                 Debug.Log($"➡️ กลุ่ม {step.groupId} เสร็จ! ไปกลุ่มถัดไป");
@@ -163,6 +170,9 @@ private void ResetIdle()
         {
             mistakeCount++;
             onWrongPlacement?.Invoke(pieceId);
+
+            if (sfxSource != null && wrongClip != null)
+            sfxSource.PlayOneShot(wrongClip);
 
             string reason;
             if (!notDuplicate)    reason = "เสียบซ้ำ";
