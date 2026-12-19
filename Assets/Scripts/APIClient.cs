@@ -25,13 +25,26 @@ public class APIClient : MonoBehaviour
     [Header("เปิด/ปิดการเชื่อม backend (ปิด = เล่นได้โดยไม่ต้องมี server)")]
     public bool enabled_ = true;
 
+    [Header("เสียงพูดของ AI")]
+    public bool speakAI = true;
+    [Range(0f, 1f)] public float voiceVolume = 1f;
+
     // session ปัจจุบัน (ได้จาก /sessions)
     public int CurrentSessionId { get; private set; } = -1;
+
+    private AIVoice voice;
 
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+        voice = gameObject.AddComponent<AIVoice>();
+    }
+
+    // อ่านเฉพาะข้อความจาก AI (ข้อความ error ใน Post ไม่ต้องอ่าน)
+    private void Speak(string text)
+    {
+        if (speakAI) voice.Speak(baseUrl, text, voiceVolume);
     }
 
     // ---------------- โครงสร้าง request/response ----------------
@@ -66,6 +79,7 @@ public class APIClient : MonoBehaviour
             CurrentSessionId = resp.session_id;
             Debug.Log($"[API] session started: {resp.session_id}");
             onMessage?.Invoke(resp.message);
+            Speak(resp.message);
         }));
     }
 
@@ -84,6 +98,7 @@ public class APIClient : MonoBehaviour
             var resp = JsonUtility.FromJson<HintResp>(json);
             onHint?.Invoke(resp.hint);
             AIText.text = resp.hint;
+            Speak(resp.hint);
         }));
     }
 
@@ -102,6 +117,7 @@ public class APIClient : MonoBehaviour
             var resp = JsonUtility.FromJson<HintResp>(json);
             onHint?.Invoke(resp.hint);
             AIText.text = resp.hint;
+            Speak(resp.hint);
         }));
     }
 
@@ -118,6 +134,7 @@ public class APIClient : MonoBehaviour
             Debug.Log($"[API] จบ - คะแนน {resp.score}");
             onResult?.Invoke(resp.score, resp.feedback);
             AIText.text = resp.feedback;
+            Speak(resp.feedback);
         }));
     }
 
