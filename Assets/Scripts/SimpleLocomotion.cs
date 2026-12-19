@@ -1,6 +1,7 @@
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Inputs;
 
@@ -34,12 +35,37 @@ public static class SimpleLocomotion
     {
         if (!Enabled) return;
 
-        var origin = Object.FindObjectOfType<XROrigin>();
+        // ทำกับซีนแรกทันที และทำซ้ำทุกครั้งที่โหลดซีน (เช่นกดปุ่ม Restart ที่โหลดซีนใหม่ ได้ XR Origin ตัวใหม่)
+        SceneManager.sceneLoaded -= OnSceneLoaded; // กันสมัครซ้ำตอนปิด Domain Reload ใน Editor
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        Apply(SceneManager.GetActiveScene());
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        Apply(scene);
+    }
+
+    // หา component ในซีนที่ระบุเท่านั้น (กันไปเจอตัวเก่าของซีนที่กำลังถูกปิด)
+    static T FindIn<T>(Scene scene) where T : Component
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return null;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            var found = root.GetComponentInChildren<T>();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static void Apply(Scene scene)
+    {
+        var origin = FindIn<XROrigin>(scene);
         if (origin == null) return; // ซีนนี้ไม่มี XR Origin (เช่นซีนทดสอบ) ไม่ต้องทำอะไร
 
-        bool addMove = Object.FindObjectOfType<ContinuousMoveProviderBase>() == null;
-        bool addTurn = Object.FindObjectOfType<SnapTurnProviderBase>() == null
-                    && Object.FindObjectOfType<ContinuousTurnProviderBase>() == null;
+        bool addMove = FindIn<ContinuousMoveProviderBase>(scene) == null;
+        bool addTurn = FindIn<SnapTurnProviderBase>(scene) == null
+                    && FindIn<ContinuousTurnProviderBase>(scene) == null;
 
         InputAction move = addMove ? FindAction(MoveActionName) : null;
         InputAction turn = addTurn ? FindAction(SmoothTurn ? SmoothTurnActionName : SnapTurnActionName) : null;
@@ -55,7 +81,7 @@ public static class SimpleLocomotion
         holder.SetActive(false);
         holder.transform.SetParent(origin.transform, false);
 
-        var system = Object.FindObjectOfType<LocomotionSystem>();
+        var system = FindIn<LocomotionSystem>(scene);
         if (system == null)
         {
             system = holder.AddComponent<LocomotionSystem>();

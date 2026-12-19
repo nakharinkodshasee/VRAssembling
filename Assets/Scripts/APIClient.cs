@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -32,7 +33,16 @@ public class APIClient : MonoBehaviour
     // session ปัจจุบัน (ได้จาก /sessions)
     public int CurrentSessionId { get; private set; } = -1;
 
+    [Header("เวลารอ server ต่อหนึ่งคำขอ (วินาที) กันเกมค้างรอไม่รู้จบเมื่อ server ไม่ตอบ")]
+    [Tooltip("ตอนเริ่ม session ครั้งแรก server อาจต้องโหลดโมเดล AI จึงรอได้นานกว่าปกติ")]
+    public int requestTimeoutSeconds = 60;
+
     private AIVoice voice;
+
+    // ระหว่างรอ session ใหม่ (รอ AI เขียนข้อความต้อนรับ) ถ้ามีรายงานผิด/จบเกมเข้ามา ให้เก็บไว้ส่งทีหลัง
+    // ไม่ให้ข้อมูลหายเงียบๆ (ส่วนคำขอ "ติดขัด" ไม่เก็บ เพราะเลยเวลาแล้วไม่มีประโยชน์)
+    private bool sessionStarting;
+    private readonly List<Action> pendingUntilSession = new List<Action>();
 
     void Awake()
     {
@@ -73,14 +83,51 @@ public class APIClient : MonoBehaviour
     {
         if (!enabled_) return;
         var req = new StartReq { player_name = playerName };
+        CurrentSessionId = -1; // เริ่มรอบใหม่ ไม่ส่งรายงานเข้า session เก่า
+        sessionStarting = true;
+        pendingUntilSession.Clear();
         StartCoroutine(Post("/sessions", JsonUtility.ToJson(req), (json) =>
         {
             var resp = JsonUtility.FromJson<StartResp>(json);
             CurrentSessionId = resp.session_id;
+            sessionStarting = false;
             Debug.Log($"[API] session started: {resp.session_id}");
             onMessage?.Invoke(resp.message);
             Speak(resp.message);
+
+            // ส่งรายงานที่ค้างระหว่างรอ session
+            var queued = pendingUntilSession.ToArray();
+            pendingUntilSession.Clear();
+            foreach (var action in queued) action();
+        }, onFail: () =>
+        {
+            sessionStarting = false;
+            if (pendingUntilSession.Count > 0)
+                Debug.LogWarning($"[API] เริ่ม session ไม่สำเร็จ ทิ้งรายงานที่ค้างอยู่ {pendingUntilSession.Count} รายการ");
+            pendingUntilSession.Clear();
         }));
+    }
+
+    // ถ้ายังไม่มี session: ถ้ากำลังรออยู่ให้เก็บคำขอไว้ส่งทีหลัง (queueIfWaiting) ไม่งั้นทิ้งพร้อม log
+    // คืน true = ยังส่งตอนนี้ไม่ได้ (ผู้เรียกต้อง return)
+    private bool NotReady(string what, Action retry, bool queueIfWaiting)
+    {
+        if (CurrentSessionId >= 0) return false;
+        if (sessionStarting && queueIfWaiting)
+        {
+            pendingUntilSession.Add(retry);
+            Debug.Log($"[API] ยังไม่มี session เก็บ {what} ไว้ส่งทีหลัง");
+        }
+        else
+        {
+            Debug.LogWarning($"[API] ยังไม่มี session ข้าม {what}");
+        }
+        return true;
+    }
+
+    private void ShowAI(string text)
+    {
+        if (AIText != null) AIText.text = text;
     }
 
     // ---------------- 2. ผู้ใช้ผิด -> ขอ hint ----------------
@@ -88,7 +135,9 @@ public class APIClient : MonoBehaviour
     public void ReportMistake(string pieceId, string groupId, string expectedGroup,
         string reason, int mistakeCount, float elapsedTime, Action<string> onHint = null)
     {
-        if (!enabled_ || CurrentSessionId < 0) return;
+        if (!enabled_) return;
+        if (NotReady("รายงานความผิดพลาด", () => ReportMistake(pieceId, groupId, expectedGroup,
+                reason, mistakeCount, elapsedTime, onHint), true)) return;
         var req = new MistakeReq {
             piece_id = pieceId, group_id = groupId, expected_group = expectedGroup,
             reason = reason, mistake_count = mistakeCount, elapsed_time = elapsedTime
@@ -97,7 +146,7 @@ public class APIClient : MonoBehaviour
         {
             var resp = JsonUtility.FromJson<HintResp>(json);
             onHint?.Invoke(resp.hint);
-            AIText.text = resp.hint;
+            ShowAI(resp.hint);
             Speak(resp.hint);
         }));
     }
@@ -107,7 +156,8 @@ public class APIClient : MonoBehaviour
     public void ReportStuck(string currentGroup, int placedCount, int requiredCount,
         int idleSeconds, float elapsedTime, Action<string> onHint = null)
     {
-        if (!enabled_ || CurrentSessionId < 0) return;
+        if (!enabled_) return;
+        if (NotReady("คำขอคำใบ้ตอนติดขัด", null, false)) return;
         var req = new StuckReq {
             current_group = currentGroup, placed_count = placedCount,
             required_count = requiredCount, idle_seconds = idleSeconds, elapsed_time = elapsedTime
@@ -116,7 +166,7 @@ public class APIClient : MonoBehaviour
         {
             var resp = JsonUtility.FromJson<HintResp>(json);
             onHint?.Invoke(resp.hint);
-            AIText.text = resp.hint;
+            ShowAI(resp.hint);
             Speak(resp.hint);
         }));
     }
@@ -126,21 +176,22 @@ public class APIClient : MonoBehaviour
     public void CompleteSession(float completionTime, int mistakeCount,
         Action<int, string> onResult = null)
     {
-        if (!enabled_ || CurrentSessionId < 0) return;
+        if (!enabled_) return;
+        if (NotReady("การสรุปผลจบเกม", () => CompleteSession(completionTime, mistakeCount, onResult), true)) return;
         var req = new CompleteReq { completion_time = completionTime, mistake_count = mistakeCount };
         StartCoroutine(Post($"/sessions/{CurrentSessionId}/complete", JsonUtility.ToJson(req), (json) =>
         {
             var resp = JsonUtility.FromJson<CompleteResp>(json);
             Debug.Log($"[API] จบ - คะแนน {resp.score}");
             onResult?.Invoke(resp.score, resp.feedback);
-            AIText.text = resp.feedback;
+            ShowAI(resp.feedback);
             Speak(resp.feedback);
         }));
     }
 
     // ---------------- ตัวส่ง POST กลาง ----------------
 
-    private IEnumerator Post(string path, string json, Action<string> onSuccess)
+    private IEnumerator Post(string path, string json, Action<string> onSuccess, Action onFail = null)
     {
         using (var req = new UnityWebRequest(baseUrl + path, "POST"))
         {
@@ -148,6 +199,7 @@ public class APIClient : MonoBehaviour
             req.uploadHandler = new UploadHandlerRaw(body);
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
+            req.timeout = Mathf.Max(1, requestTimeoutSeconds);
 
             yield return req.SendWebRequest();
 
@@ -162,7 +214,8 @@ public class APIClient : MonoBehaviour
                 Debug.LogWarning(errMsg);
                 // DEBUG ชั่วคราว: โชว์ error บนจอในแว่นเลย เพื่อ debug โดยไม่ต้องใช้ adb
                 // ลบทิ้งได้เมื่อแก้ปัญหาเสร็จแล้ว
-                if (AIText != null) AIText.text = errMsg;
+                ShowAI(errMsg);
+                onFail?.Invoke();
             }
         }
     }
